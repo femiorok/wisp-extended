@@ -3,9 +3,14 @@ import { join } from 'path'
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'fs'
 import { homedir } from 'os'
 import { isDev } from './utils'
+import { cleanTranscript, type LlmProvider, type CleanupMode } from './llm'
+import * as v from 'valibot'
+import { CleanTranscriptInputSchema } from './schemas'
 
 interface AppSettings {
-  deepgramApiKey?: string;
+  deepgramApiKey?: string
+  llmProvider?: LlmProvider
+  llmMode?: CleanupMode
 }
 
 class SimpleStore {
@@ -46,7 +51,7 @@ class SimpleStore {
   }
 
   set(key: string, value: any): void {
-    this.data[key as keyof AppSettings] = value
+    (this.data as any)[key] = value
     this.save()
   }
 
@@ -233,6 +238,40 @@ class WispApp {
 
     ipcMain.handle('set-always-on-top', (_, alwaysOnTop: boolean) => {
       this.mainWindow?.setAlwaysOnTop(alwaysOnTop)
+    })
+
+    // LLM provider and mode settings
+    ipcMain.handle('get-llm-provider', () => {
+      return this.store.get('llmProvider', 'google')
+    })
+
+    ipcMain.handle('set-llm-provider', (_, provider: LlmProvider) => {
+      this.store.set('llmProvider', provider)
+      return true
+    })
+
+    ipcMain.handle('get-llm-mode', () => {
+      return this.store.get('llmMode', 'general')
+    })
+
+    ipcMain.handle('set-llm-mode', (_, mode: CleanupMode) => {
+      this.store.set('llmMode', mode)
+      return true
+    })
+
+    // Check if provider's API key is available (from env var)
+    ipcMain.handle('has-llm-api-key', (_, provider: LlmProvider) => {
+      const envVars: Record<LlmProvider, string> = {
+        google: 'GOOGLE_GENERATIVE_AI_API_KEY',
+        groq: 'GROQ_API_KEY'
+      }
+      return !!process.env[envVars[provider]]
+    })
+
+    // Main cleanup endpoint - does NOT return API key to renderer
+    ipcMain.handle('clean-transcript', async (_, input: unknown) => {
+      const validated = v.parse(CleanTranscriptInputSchema, input)
+      return await cleanTranscript(validated.text, validated.provider, validated.mode)
     })
   }
 

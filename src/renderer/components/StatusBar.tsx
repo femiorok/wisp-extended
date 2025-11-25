@@ -2,16 +2,29 @@ import React from 'react'
 import { useStore } from '../store/useStore'
 
 const StatusBar: React.FC = () => {
-  const { 
-    isRecording, 
-    isProcessing, 
+  const {
+    isRecording,
+    isProcessing,
     transcribedText,
     apiKeyValid,
     error,
-    isDarkMode
+    isDarkMode,
+    cleanupStatus,
+    cleanupError
   } = useStore()
 
   const getStatusText = () => {
+    // Cleanup status takes priority when active
+    if (cleanupStatus === 'cleaning') {
+      return 'Cleaning transcript...'
+    }
+    if (cleanupStatus === 'cleaned') {
+      return 'Cleaned & copied ✓'
+    }
+    if (cleanupStatus === 'error') {
+      return cleanupError ? `Cleanup failed: ${cleanupError}` : 'Cleanup failed'
+    }
+
     if (error) {
       return error
     }
@@ -31,6 +44,11 @@ const StatusBar: React.FC = () => {
   }
 
   const getStatusColor = () => {
+    // Cleanup status colors
+    if (cleanupStatus === 'cleaning') return 'text-blue-400'
+    if (cleanupStatus === 'cleaned') return 'text-green-400'
+    if (cleanupStatus === 'error') return 'text-red-400'
+
     if (error) return 'text-red-400'
     if (isProcessing) return 'text-blue-400'
     if (isRecording) return 'text-red-400'

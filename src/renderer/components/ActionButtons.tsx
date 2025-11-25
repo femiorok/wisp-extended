@@ -2,17 +2,45 @@ import React, { useState } from 'react'
 import { useStore } from '../store/useStore'
 
 const ActionButtons: React.FC = () => {
-  const { transcribedText, clearTranscribedText, copySuccess, setCopySuccess, isDarkMode } = useStore()
+  const {
+    transcribedText,
+    clearTranscribedText,
+    copySuccess,
+    setCopySuccess,
+    isDarkMode,
+    llmProvider,
+    llmMode,
+    setCleanupStatus
+  } = useStore()
 
   const handleCopy = async () => {
-    if (transcribedText) {
-      try {
-        await window.electronAPI?.copyToClipboard(transcribedText)
+    if (!transcribedText) return
+
+    setCleanupStatus('cleaning')
+
+    try {
+      const cleanedText = await window.electronAPI?.cleanTranscript(
+        transcribedText,
+        llmProvider,
+        llmMode
+      )
+
+      if (cleanedText) {
+        await window.electronAPI?.copyToClipboard(cleanedText)
+        setCleanupStatus('cleaned')
         setCopySuccess(true)
-        setTimeout(() => setCopySuccess(false), 2000)
-      } catch (error) {
-        console.error('Failed to copy to clipboard:', error)
+        setTimeout(() => {
+          setCopySuccess(false)
+          setCleanupStatus('idle')
+        }, 3000)
       }
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error'
+      console.error('Failed to clean transcript:', error)
+      setCleanupStatus('error', errorMessage)
+      setTimeout(() => {
+        setCleanupStatus('idle')
+      }, 5000)
     }
   }
 

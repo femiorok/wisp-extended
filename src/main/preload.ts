@@ -22,11 +22,19 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
   setAlwaysOnTop: (alwaysOnTop: boolean) => ipcRenderer.invoke('set-always-on-top', alwaysOnTop),
 
+  getLlmProvider: () => ipcRenderer.invoke('get-llm-provider'),
+  setLlmProvider: (provider: string) => ipcRenderer.invoke('set-llm-provider', provider),
+  getLlmMode: () => ipcRenderer.invoke('get-llm-mode'),
+  setLlmMode: (mode: string) => ipcRenderer.invoke('set-llm-mode', mode),
+  hasLlmApiKey: (provider: string) => ipcRenderer.invoke('has-llm-api-key', provider),
+  cleanTranscript: (text: string, provider: string, mode: string) =>
+    ipcRenderer.invoke('clean-transcript', { text, provider, mode }),
+
   onToggleRecording: (callback: () => void) => {
     ipcRenderer.on('toggle-recording', callback)
     return () => ipcRenderer.removeListener('toggle-recording', callback)
   },
-  
+
   onStopRecording: (callback: () => void) => {
     ipcRenderer.on('stop-recording', callback)
     return () => ipcRenderer.removeListener('stop-recording', callback)
@@ -49,6 +57,12 @@ declare global {
       hasDeepgramApiKey: () => Promise<boolean>
       getDeepgramApiKey: () => Promise<string | null>
       setAlwaysOnTop: (alwaysOnTop: boolean) => Promise<void>
+      getLlmProvider: () => Promise<string>
+      setLlmProvider: (provider: string) => Promise<boolean>
+      getLlmMode: () => Promise<string>
+      setLlmMode: (mode: string) => Promise<boolean>
+      hasLlmApiKey: (provider: string) => Promise<boolean>
+      cleanTranscript: (text: string, provider: string, mode: string) => Promise<string>
       onToggleRecording: (callback: () => void) => () => void
       onStopRecording: (callback: () => void) => () => void
     }

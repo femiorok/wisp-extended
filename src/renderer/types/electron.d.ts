@@ -27,6 +27,14 @@ export interface ElectronAPI {
   // Window behavior
   setAlwaysOnTop: (alwaysOnTop: boolean) => Promise<void>
 
+  // LLM settings
+  getLlmProvider: () => Promise<string>
+  setLlmProvider: (provider: string) => Promise<boolean>
+  getLlmMode: () => Promise<string>
+  setLlmMode: (mode: string) => Promise<boolean>
+  hasLlmApiKey: (provider: string) => Promise<boolean>
+  cleanTranscript: (text: string, provider: string, mode: string) => Promise<string>
+
   // Event listeners
   onToggleRecording: (callback: () => void) => () => void
   onStopRecording: (callback: () => void) => () => void

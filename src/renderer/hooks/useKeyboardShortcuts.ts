@@ -3,12 +3,15 @@ import { useStore } from '../store/useStore'
 import { useDeepgram } from './useDeepgram'
 
 export const useKeyboardShortcuts = () => {
-  const { 
-    transcribedText, 
-    clearTranscribedText, 
-    isRecording, 
+  const {
+    transcribedText,
+    clearTranscribedText,
+    isRecording,
     isProcessing,
-    setCopySuccess
+    setCopySuccess,
+    llmProvider,
+    llmMode,
+    setCleanupStatus
   } = useStore()
   const { startRecording, stopRecording } = useDeepgram()
 
@@ -19,9 +22,33 @@ export const useKeyboardShortcuts = () => {
       if ((event.ctrlKey || event.metaKey) && event.key === 'c') {
         if (transcribedText) {
           event.preventDefault()
-          await window.electronAPI?.copyToClipboard(transcribedText)
-          setCopySuccess(true)
-          setTimeout(() => setCopySuccess(false), 2000)
+
+          setCleanupStatus('cleaning')
+
+          try {
+            const cleanedText = await window.electronAPI?.cleanTranscript(
+              transcribedText,
+              llmProvider,
+              llmMode
+            )
+
+            if (cleanedText) {
+              await window.electronAPI?.copyToClipboard(cleanedText)
+              setCleanupStatus('cleaned')
+              setCopySuccess(true)
+              setTimeout(() => {
+                setCopySuccess(false)
+                setCleanupStatus('idle')
+              }, 3000)
+            }
+          } catch (error) {
+            const errorMessage = error instanceof Error ? error.message : 'Unknown error'
+            console.error('Failed to clean transcript:', error)
+            setCleanupStatus('error', errorMessage)
+            setTimeout(() => {
+              setCleanupStatus('idle')
+            }, 5000)
+          }
         }
       }
 
@@ -48,12 +75,15 @@ export const useKeyboardShortcuts = () => {
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)
   }, [
-    transcribedText, 
-    clearTranscribedText, 
-    isRecording, 
-    isProcessing, 
-    startRecording, 
+    transcribedText,
+    clearTranscribedText,
+    isRecording,
+    isProcessing,
+    startRecording,
     stopRecording,
-    setCopySuccess
+    setCopySuccess,
+    llmProvider,
+    llmMode,
+    setCleanupStatus
   ])
 }

@@ -7,15 +7,34 @@ import TranscriptionArea from './components/TranscriptionArea'
 import { AudioVisualizer } from './components/AudioVisualizer'
 import ActionButtons from './components/ActionButtons'
 import { ApiKeySettings } from './components/ApiKeySettings'
+import { LlmSettings } from './components/LlmSettings'
 import StatusBar from './components/StatusBar'
 import './App.css'
 
 function App() {
-  const { isDarkMode, apiKeyValid } = useStore()
-  
+  const { isDarkMode, apiKeyValid, setLlmProvider, setLlmMode } = useStore()
+
   useKeyboardShortcuts()
 
   useEffect(() => {
+    // Initialize LLM settings from electron store
+    const initLlmSettings = async () => {
+      try {
+        const provider = await window.electronAPI?.getLlmProvider()
+        const mode = await window.electronAPI?.getLlmMode()
+
+        if (provider) {
+          setLlmProvider(provider as 'google' | 'groq')
+        }
+        if (mode) {
+          setLlmMode(mode as 'general' | 'email')
+        }
+      } catch (error) {
+        console.error('Error initializing LLM settings:', error)
+      }
+    }
+
+    initLlmSettings()
 
     const unsubscribeToggle = window.electronAPI?.onToggleRecording(() => {
       const { isRecording, setRecording } = useStore.getState()
@@ -31,7 +50,7 @@ function App() {
       unsubscribeToggle?.()
       unsubscribeStop?.()
     }
-  }, [])
+  }, [setLlmProvider, setLlmMode])
 
   return (
     <div className={`app-container ${isDarkMode ? 'dark' : ''}`}>
@@ -40,7 +59,8 @@ function App() {
         
         <div className="flex flex-col h-full p-6 pt-12">
           <ApiKeySettings />
-          
+          <LlmSettings />
+
           {apiKeyValid && (
             <>
               <div className="flex-shrink-0 mb-6">
